@@ -8,7 +8,7 @@ type User struct {
 	Email     *string   `json:"email"`
 	FirstName *string   `json:"first_name"`
 	LastName  *string   `json:"last_name"`
-	RoleID    *string   `json:"role_id" gorm:"type:uuid"`
+	RoleID    *int32    `json:"role_id" gorm:"type:integer"`
 	CreatedAt time.Time `json:"created_at" gorm:"->;default:now()"`
 	UpdatedAt time.Time `json:"updated_at" gorm:"->;default:now()"`
 }

@@ -36,9 +36,35 @@ go run ./cmd/migrate version
 
 คำสั่ง `up` ใช้ไฟล์ใน `migrations/` และเก็บเวอร์ชันใน `medi_migrations.schema_migrations` แยกจากการเปิด API
 
-**ระวัง** คำสั่ง `go run ./cmd/migrate down` ย้อนกลับหนึ่งเวอร์ชัน หากอยู่ที่เวอร์ชัน 1 จะลบตาราง `public.users` พร้อมข้อมูลทั้งหมด
+**ระวัง** คำสั่ง `go run ./cmd/migrate down` ย้อนกลับหนึ่งเวอร์ชัน จากเวอร์ชัน 2 จะลบทั้ง 9 ตารางที่เพิ่มพร้อมข้อมูล และเปลี่ยน `users.role_id` กลับเป็น UUID จากเวอร์ชัน 1 จะลบตาราง `public.users` ด้วย สำรองข้อมูลก่อนย้อนเวอร์ชัน
 
-ตาราง `public.users` ใช้ `auth0_sub` เป็นค่าที่ไม่ซ้ำกัน เปิด RLS และจำกัดการเข้าถึงจาก `anon` และ `authenticated` ให้ backend ใช้สิทธิ์ฐานข้อมูลที่เข้าถึงตารางได้ ส่วน `role_id` เป็น UUID ที่เว้นว่างได้และยังไม่มี foreign key
+ก่อนเปลี่ยนระหว่างเวอร์ชัน 1 และ 2 ทั้งสองทิศทาง ให้ตรวจว่า `SELECT count(*) FROM public.users WHERE role_id IS NOT NULL` ได้ 0 หากมีการกำหนดบทบาทอยู่ ให้เตรียมแผนย้ายสิทธิ์ก่อน เพราะ migration จะหยุดและอาจทิ้งสถานะ dirty เพื่อป้องกันการสูญเสียสิทธิ์เดิม
+
+### ผู้ใช้และบทบาทของแต่ละคลินิก
+
+`users.id` และทุกคอลัมน์ `user_id` ที่อ้างอิงผู้ใช้เป็น UUID ตารางอื่นใช้ integer identity เป็นคีย์หลัก บทบาทเริ่มต้นใน `roles` แบ่งตามขอบเขตดังนี้
+
+| ID | บทบาท | หน้าที่ | คอลัมน์ที่ใช้กำหนดสิทธิ์ |
+|---|---|---|---|
+| 1 | Super Admin | ดูแลแพลตฟอร์ม SaaS | `users.role_id` |
+| 2 | Clinic Admin | เจ้าของหรือผู้ดูแลคลินิก | `tenant_members.role_id` |
+| 3 | Staff / Receptionist | เจ้าหน้าที่รับนัดหมาย | `tenant_members.role_id` |
+| 4 | Doctor / Dentist | แพทย์หรือทันตแพทย์ | `tenant_members.role_id` |
+| 5 | Patient | ผู้ป่วย | `tenant_members.role_id` |
+
+- `users.role_id` เป็นจำนวนเต็มที่อ้างถึง Super Admin หรือเป็น `NULL` เมื่อไม่มีสิทธิ์ระดับแพลตฟอร์ม การล็อกอินไม่สร้างสมาชิกคลินิกให้อัตโนมัติ
+- `tenant_members` อนุญาตหนึ่งบทบาทต่อคู่คลินิกและผู้ใช้ ผู้ใช้คนเดียวอยู่ได้หลายคลินิก แต่ `doctors.user_id` ไม่ซ้ำทั้งตาราง จึงสร้างโปรไฟล์แพทย์ได้เพียงคลินิกเดียวต่อบัญชี
+- `user_details` เก็บข้อมูลเพิ่มเติมได้หนึ่งรายการต่อผู้ใช้ ชื่อจาก Auth0 ยังอยู่ใน `users` และไม่ได้คัดลอกไป `user_details` อัตโนมัติ
+- `patients` ใช้ HN ที่ไม่ซ้ำภายในคลินิก ผู้ป่วยยังไม่มีบัญชีได้ แต่ `appointments.user_id` ต้องอ้างถึงบัญชีผู้ใช้ และแพทย์ต้องอยู่ในคลินิกเดียวกับนัด
+- `doctor_schedules` เก็บเวลาทำการแบบ `TIME` ส่วน `doctor_holidays` และ `appointments` ใช้ `TIMESTAMPTZ`
+- เปิด RLS และถอนสิทธิ์ของ `anon` กับ `authenticated` ในตารางเหล่านี้ API ที่ใช้บัญชีฐานข้อมูลซึ่งข้าม RLS ได้ ต้องตรวจบทบาทและกรองคลินิกตามผู้ใช้ที่ล็อกอินทุกครั้ง
+
+ทดสอบการย้าย schema ขึ้นและลงใน transaction ที่ rollback อัตโนมัติด้วย PowerShell
+
+```powershell
+$env:TEST_POSTGRES = '1'
+go test -count=1 ./cmd/migrate
+```
 
 ### รัน API
 
