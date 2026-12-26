@@ -1,0 +1,19 @@
+DROP TABLE public.tenant_opening_hours;
+ALTER TABLE public.tenants
+    DROP COLUMN clinic_code,
+    DROP COLUMN clinic_type,
+    DROP COLUMN license_number,
+    DROP COLUMN description,
+    DROP COLUMN phone_number,
+    DROP COLUMN email,
+    DROP COLUMN logo_url,
+    DROP COLUMN address_line,
+    DROP COLUMN subdistrict,
+    DROP COLUMN district,
+    DROP COLUMN province,
+    DROP COLUMN postal_code,
+    DROP COLUMN latitude,
+    DROP COLUMN longitude,
+    DROP COLUMN timezone,
+    DROP COLUMN is_active,
+    DROP COLUMN note;

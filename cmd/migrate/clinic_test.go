@@ -101,6 +101,11 @@ func TestClinicMigration(t *testing.T) {
 		    END;
 		END;
 		$$;`)
+	apply("000003_clinic_profile.up")
+	apply("000004_archive_clinics.up")
+	apply("000004_archive_clinics.down")
+	exec("INSERT INTO tenant_opening_hours (tenant_id, day_of_week, is_open) VALUES (1, 7, false)")
+	apply("000003_clinic_profile.down")
 	apply("000002_create_clinic_tables.down")
 	var restored bool
 	err = tx.QueryRow("SELECT pg_typeof(role_id) = 'uuid'::regtype FROM users WHERE auth0_sub = 'test|doctor'").Scan(&restored)

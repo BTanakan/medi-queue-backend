@@ -66,5 +66,6 @@ func run() error {
 	api.Use(authMiddleware)
 
 	api.GET("/me", meHandler(db))
+	registerTenantRoutes(api, db)
 	return r.Run(":8080")
 }

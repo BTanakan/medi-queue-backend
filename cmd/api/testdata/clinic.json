@@ -1,0 +1,31 @@
+{
+  "tenant_name": "คลินิกสุขใจ",
+  "clinic_code": "CLN-001",
+  "clinic_type": "general",
+  "license_number": "10101000001",
+  "description": "คลินิกเวชกรรมทั่วไป",
+  "phone_number": "021234567",
+  "email": "contact@sukjai.com",
+  "logo_url": null,
+  "address": {
+    "address_line": "123 ถนนสุขุมวิท ซอย 10",
+    "subdistrict": "คลองเตย",
+    "district": "คลองเตย",
+    "province": "กรุงเทพมหานคร",
+    "postal_code": "10110",
+    "latitude": 13.756331,
+    "longitude": 100.501762
+  },
+  "timezone": "Asia/Bangkok",
+  "is_active": true,
+  "note": "รับผู้ป่วยทั่วไปและนัดหมายล่วงหน้า",
+  "opening_hours": [
+    {"day_of_week": 1, "open_time": "09:00", "close_time": "18:00", "is_open": true},
+    {"day_of_week": 2, "open_time": "09:00", "close_time": "18:00", "is_open": true},
+    {"day_of_week": 3, "open_time": "09:00", "close_time": "18:00", "is_open": true},
+    {"day_of_week": 4, "open_time": "09:00", "close_time": "18:00", "is_open": true},
+    {"day_of_week": 5, "open_time": "09:00", "close_time": "18:00", "is_open": true},
+    {"day_of_week": 6, "open_time": "09:00", "close_time": "15:00", "is_open": true},
+    {"day_of_week": 7, "open_time": null, "close_time": null, "is_open": false}
+  ]
+}
