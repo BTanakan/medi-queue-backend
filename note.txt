@@ -1,0 +1,33 @@
+Feature AUTH0
+หลักการคือ:
+- Frontend: ติดต่อ Auth0 เพื่อ Login / Register
+- Auth0: ตรวจสอบตัวตนผู้ใช้ และออก Token
+- Go Backend: ตรวจสอบ Access Token ที่ได้รับจาก Frontend ก่อนอนุญาตให้เรียก API
+- PostgreSQL: เก็บข้อมูลผู้ใช้และสิทธิ์การใช้งานของระบบ MediQueue
+
+ขั้นตอนที่ 2: เตรียม Go Backend
+สิ่งที่จะทำ:
+- ตรวจสอบ JWT จาก Auth0
+- ตรวจสอบ Signature ด้วย JWKS
+- ตรวจสอบ Issuer และ Audience
+- ตรวจสอบ Expiration
+- ดึง sub เพื่อระบุตัวตนผู้ใช้
+
+ขั้นตอนที่ 3: ทดสอบ Authentication
+
+เราจะสร้าง Endpoint:
+GET /api/v1/me
+
+
+หากไม่มี Token:
+{
+  "error": "Unauthorized"
+}
+
+
+หาก Token ถูกต้อง:
+{
+  "sub": "auth0|123456",
+  "email": "user@example.com",
+  "authenticated": true
+}
