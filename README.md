@@ -15,7 +15,17 @@ git clone <repository-url>
 cd medi-queue-backend
 ```
 
-ดาวน์โหลด dependencies และเริ่มเซิร์ฟเวอร์:
+### เชื่อมต่อ PostgreSQL บน Supabase
+
+1. คัดลอก `.env.local.example` เป็น `.env.local` ที่โฟลเดอร์หลักของโปรเจกต์
+2. ใน [Supabase Dashboard](https://supabase.com/dashboard) เปิดโปรเจกต์ เลือก **Connect** แล้วคัดลอก URI ของ **Session pooler** พอร์ต `5432` มาใส่ใน `DATABASE_URL`
+3. แทนที่ตัวแปรรหัสผ่านด้วยรหัสผ่านฐานข้อมูลที่ผ่านการเข้ารหัสแบบ URL และใส่ `?sslmode=require` ท้าย URI หากมีพารามิเตอร์อื่นอยู่แล้วให้ใช้ `&sslmode=require`
+
+Git ติดตามไฟล์ `.env` อยู่ ห้ามใส่รหัสผ่านในไฟล์นั้น ใช้ `.env.local` หรือกำหนด `DATABASE_URL` ผ่าน environment ของเซิร์ฟเวอร์โดยตรง
+
+เมื่อกำหนด URL แล้ว API จะตรวจการเชื่อมต่อก่อนเปิดพอร์ต หากสำเร็จจะแสดง `PostgreSQL connected` หากเชื่อมต่อไม่ได้ API จะหยุดทำงาน หากไม่ได้กำหนด URL ยังใช้ API เดิมได้โดยไม่มีฐานข้อมูล
+
+### รัน API
 
 ```bash
 go mod download
@@ -76,4 +86,4 @@ go build -o medi-queue-backend.exe ./cmd/api
 
 - เซิร์ฟเวอร์ใช้พอร์ต `8080`
 - `gin.Default()` เปิดใช้งาน Gin Logger และ Recovery middleware
-- ขณะนี้ยังไม่มีการตั้งค่าผ่าน environment variables
+- ค่าจาก environment มีลำดับความสำคัญสูงสุด ตามด้วย `.env.local` และ `.env`

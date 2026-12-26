@@ -1,10 +1,12 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"os"
 
+	"medi-queue-backend/internal/database"
 	"medi-queue-backend/internal/middleware"
 
 	"github.com/gin-gonic/gin"
@@ -12,6 +14,15 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	if err := godotenv.Load(".env.local"); err != nil && !os.IsNotExist(err) {
+		return errors.New("could not load .env.local")
+	}
 	if err := godotenv.Load(); err != nil {
 		log.Println("No .env file found")
 	}
@@ -21,7 +32,22 @@ func main() {
 		os.Getenv("AUTH0_AUDIENCE"),
 	)
 	if err != nil {
-		log.Fatal(err)
+		return err
+	}
+
+	if url := os.Getenv("DATABASE_URL"); url != "" {
+		db, err := database.Open(url)
+		if err != nil {
+			return err
+		}
+		pool, err := db.DB()
+		if err != nil {
+			return err
+		}
+		defer pool.Close()
+		log.Println("PostgreSQL connected")
+	} else {
+		log.Println("DATABASE_URL is unset, running without PostgreSQL")
 	}
 
 	r := gin.Default()
@@ -46,7 +72,5 @@ func main() {
 		})
 	})
 
-	if err := r.Run(":8080"); err != nil {
-		log.Fatal(err)
-	}
+	return r.Run(":8080")
 }
