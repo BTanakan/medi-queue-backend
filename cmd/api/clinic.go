@@ -12,7 +12,6 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	"medi-queue-backend/internal/middleware"
 	"medi-queue-backend/internal/models"
 	"medi-queue-backend/internal/tenant"
 
@@ -116,16 +115,7 @@ func decodeClinicJSON(c *gin.Context, dest any) bool {
 
 func createClinic(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		c.Header("Cache-Control", "no-store")
-		sub := c.GetString("auth0_sub")
-		if sub == "" {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Missing subject"})
-			return
-		}
-		if db == nil {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Database unavailable"})
-			return
-		}
+		manager := currentManager(c)
 		var in clinicInput
 		if !decodeClinicJSON(c, &in) {
 			return
@@ -140,10 +130,11 @@ func createClinic(db *gorm.DB) gin.HandlerFunc {
 			// Keep the platform role valid until the new membership commits.
 			var creator models.User
 			if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Select("id").
-				Where("auth0_sub = ? AND role_id = ?", sub, models.RoleSuperAdmin).
+				Where("id = ? AND role_id = ?", manager.UserID, manager.RoleID).
 				Take(&creator).Error; err != nil {
 				return err
 			}
+			clinic.CreatedBy = &creator.ID
 			if err := tx.Create(&clinic).Error; err != nil {
 				return err
 			}
@@ -168,14 +159,14 @@ func createClinic(db *gorm.DB) gin.HandlerFunc {
 		}
 		c.Header("Location", fmt.Sprintf("/api/v1/tenants/%d", clinic.ID))
 		c.JSON(http.StatusCreated, clinicResponse{
-			Tenant: clinic, OpeningHours: in.OpeningHours, RoleID: models.RoleClinicAdmin, RoleName: "Clinic Admin",
+			Tenant: clinic, OpeningHours: in.OpeningHours, RoleID: manager.RoleID, RoleName: manager.RoleName,
 		})
 	}
 }
 
 func readClinic(store *gorm.DB, member tenant.Membership) (clinicResponse, error) {
 	result := clinicResponse{RoleID: member.RoleID, RoleName: member.RoleName}
-	if err := store.Take(&result.Tenant, member.TenantID).Error; err != nil {
+	if err := managedClinics(store, member).Where("tenants.id = ?", member.TenantID).Take(&result.Tenant).Error; err != nil {
 		return result, err
 	}
 	err := store.Scopes(member.Scope).
@@ -186,11 +177,7 @@ func readClinic(store *gorm.DB, member tenant.Membership) (clinicResponse, error
 
 func getClinic(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		member, ok := middleware.CurrentMembership(c)
-		if !ok {
-			c.AbortWithStatus(http.StatusForbidden)
-			return
-		}
+		member := currentManager(c)
 		result, err := readClinic(db.WithContext(c.Request.Context()), member)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.AbortWithStatus(http.StatusForbidden)

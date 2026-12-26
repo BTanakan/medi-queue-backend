@@ -79,7 +79,7 @@ func clinicDB(t *testing.T) *gorm.DB {
 	if err := tx.Exec("CREATE SCHEMA " + schema + "; SET LOCAL search_path = " + schema + ", pg_catalog").Error; err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"000001_create_users", "000002_create_clinic_tables", "000003_clinic_profile", "000004_archive_clinics"} {
+	for _, name := range []string{"000001_create_users", "000002_create_clinic_tables", "000003_clinic_profile", "000004_archive_clinics", "000005_doctor_management", "000006_allow_user_roles", "000007_add_tenant_created_by"} {
 		sql, err := os.ReadFile("../../migrations/" + name + ".up.sql")
 		if err != nil {
 			t.Fatal(err)
@@ -134,16 +134,8 @@ func TestTenantAccessPostgres(t *testing.T) {
 			}
 			c.JSON(200, records)
 		})
-	var list struct{ Tenants []tenant.Membership }
-	checkGET(t, r, "/api/tenants", 200, &list)
-	if len(list.Tenants) != 2 || list.Tenants[0].TenantName != "A" || list.Tenants[1].TenantName != "B" {
-		t.Fatal("incorrect membership list")
-	}
-	var current tenant.Membership
-	checkGET(t, r, "/api/tenants/2/me", 200, &current)
-	if current.RoleName != "Patient" || current.UserID != member.ID || current.TenantID != 2 {
-		t.Fatal("wrong membership")
-	}
+	checkGET(t, r, "/api/tenants", 403, nil)
+	checkGET(t, r, "/api/tenants/2/me", 403, nil)
 	var records []models.Patient
 	checkGET(t, r, "/api/tenants/1/patients", 200, &records)
 	if len(records) != 1 || records[0].HN != "A1" {
@@ -153,12 +145,15 @@ func TestTenantAccessPostgres(t *testing.T) {
 	checkGET(t, r, "/api/tenants/3/me", 403, nil)
 	checkGET(t, r, "/api/tenants/999/me", 403, nil)
 	sub = admin.Auth0Sub
-	checkGET(t, r, "/api/tenants/1/me", 403, nil)
-	sub = "test|unknown"
+	checkGET(t, r, "/api/tenants/1/me", 200, nil)
+	var list struct{ Tenants []adminTenant }
 	checkGET(t, r, "/api/tenants", 200, &list)
-	if list.Tenants == nil || len(list.Tenants) != 0 {
-		t.Fatal("expected empty membership list")
+	if len(list.Tenants) != 3 {
+		t.Fatal("super admin must see all clinics")
 	}
+	sub = "test|unknown"
+	checkGET(t, r, "/api/tenants", 403, nil)
+
 }
 
 func TestScheduleModelsPostgres(t *testing.T) {
@@ -171,7 +166,7 @@ func TestScheduleModelsPostgres(t *testing.T) {
 	if err := tx.Create(&clinic).Error; err != nil {
 		t.Fatal(err)
 	}
-	doctor := models.Doctor{UserID: user.ID, TenantID: clinic.ID}
+	doctor := models.Doctor{UserID: &user.ID, TenantID: clinic.ID, DoctorCode: "DOC-001", FirstName: "Test", LastName: "Doctor"}
 	if err := tx.Create(&doctor).Error; err != nil {
 		t.Fatal(err)
 	}

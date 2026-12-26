@@ -1,0 +1,26 @@
+{
+  "doctor_code": "DOC-001",
+  "title": "นพ.",
+  "first_name": "สมชาย",
+  "last_name": "ใจดี",
+  "nickname": "หมอชาย",
+  "license_number": "ว.12345",
+  "phone_number": "0812345678",
+  "email": "doctor@example.com",
+  "profile_image_url": null,
+  "bio": "แพทย์เวชปฏิบัติทั่วไป",
+  "consultation_fee": 500,
+  "is_active": true,
+  "specialty_ids": [1, 2],
+  "primary_specialty_id": 1,
+  "schedules": [
+    {
+      "day_of_week": 1,
+      "start_time": "09:00",
+      "end_time": "12:00",
+      "slot_duration": 30,
+      "is_active": true,
+      "breaks": [{"start_time": "10:00", "end_time": "10:30", "reason": "พักช่วงเช้า"}]
+    }
+  ]
+}

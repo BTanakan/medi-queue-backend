@@ -28,10 +28,8 @@ func run() error {
 		log.Println("No .env file found")
 	}
 
-	authMiddleware, err := middleware.NewAuth0Middleware(
-		os.Getenv("AUTH0_DOMAIN"),
-		os.Getenv("AUTH0_AUDIENCE"),
-	)
+	domain, audience := os.Getenv("AUTH0_DOMAIN"), os.Getenv("AUTH0_AUDIENCE")
+	authMiddleware, err := middleware.NewAuth0Middleware(domain, audience)
 	if err != nil {
 		return err
 	}
@@ -53,7 +51,14 @@ func run() error {
 	}
 
 	r := gin.Default()
+	if os.Getenv("SWAGGER_ENABLED") == "true" {
+		registerSwagger(r)
+	}
+	registerAPIRoutes(r, authMiddleware, db)
+	return r.Run()
+}
 
+func registerAPIRoutes(r *gin.Engine, authMiddleware gin.HandlerFunc, db *gorm.DB) {
 	// Public API
 	r.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
@@ -67,5 +72,4 @@ func run() error {
 
 	api.GET("/me", meHandler(db))
 	registerTenantRoutes(api, db)
-	return r.Run(":8080")
 }

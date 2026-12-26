@@ -103,6 +103,33 @@ func TestClinicMigration(t *testing.T) {
 		$$;`)
 	apply("000003_clinic_profile.up")
 	apply("000004_archive_clinics.up")
+	apply("000005_doctor_management.up")
+	apply("000006_allow_user_roles.up")
+	exec(`
+		DO $$
+		DECLARE role_num integer;
+		BEGIN
+		    FOR role_num IN 1..5 LOOP
+		        UPDATE users SET role_id = role_num;
+		    END LOOP;
+		    BEGIN
+		        UPDATE users SET role_id = -1;
+		        RAISE EXCEPTION 'Accepted unknown role';
+		    EXCEPTION WHEN foreign_key_violation THEN NULL;
+		    END;
+		    UPDATE users SET role_id = NULL;
+		END $$;
+	`)
+	apply("000006_allow_user_roles.down")
+	exec(`
+		DO $$
+		BEGIN
+		    UPDATE users SET role_id = 2;
+		    RAISE EXCEPTION 'Rollback did not restore users_platform_role';
+		EXCEPTION WHEN check_violation THEN NULL;
+		END $$;
+	`)
+	apply("000005_doctor_management.down")
 	apply("000004_archive_clinics.down")
 	exec("INSERT INTO tenant_opening_hours (tenant_id, day_of_week, is_open) VALUES (1, 7, false)")
 	apply("000003_clinic_profile.down")

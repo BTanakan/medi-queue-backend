@@ -13,6 +13,7 @@ type Timestamps struct {
 }
 
 type Tenant struct {
+	CreatedBy  *string        `json:"-" gorm:"type:uuid"`
 	ID         int32          `json:"id" gorm:"primaryKey;autoIncrement"`
 	TenantName string         `json:"tenant_name" gorm:"not null;unique"`
 	DeletedAt  gorm.DeletedAt `json:"-"`
