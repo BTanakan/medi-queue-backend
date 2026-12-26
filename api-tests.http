@@ -8,16 +8,16 @@ Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
 ### Missing token (401)
 GET http://localhost:8080/api/v1/me
 
-### My clinic memberships
+### Clinics I can manage
 GET http://localhost:8080/api/v1/tenants
 Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
 
-### Set tenantId to a tenant_id from the membership list
+### Set tenantId to an id from the clinic list
 @tenantId = 1
 GET http://localhost:8080/api/v1/tenants/{{tenantId}}/me
 Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
 
-### Create clinic (Super Admin, writes to the configured database)
+### Create clinic (users.role_id = 1 or 2, writes to the configured database)
 # @name createClinic
 POST http://localhost:8080/api/v1/tenants
 Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
@@ -25,11 +25,11 @@ Content-Type: application/json
 
 < ./cmd/api/testdata/clinic.json
 
-### Read the clinic created above (Clinic Admin)
+### Read the clinic created above (Super Admin or owner)
 GET http://localhost:8080/api/v1/tenants/{{createClinic.response.body.$.id}}
 Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
 
-### Update contact information and Saturday only (Clinic Admin)
+### Update contact information and Saturday only (Super Admin or owner)
 PATCH http://localhost:8080/api/v1/tenants/{{createClinic.response.body.$.id}}
 Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
 Content-Type: application/json
@@ -43,13 +43,88 @@ Content-Type: application/json
   ]
 }
 
-### Temporarily deactivate (Super Admin and Clinic Admin)
+### Temporarily deactivate (Super Admin or owner)
 PATCH http://localhost:8080/api/v1/tenants/{{createClinic.response.body.$.id}}
 Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
 Content-Type: application/json
 
 { "is_active": false }
 
-### Archive the created clinic (Super Admin and Clinic Admin, 204 without JSON)
+### Archive the created clinic (Super Admin or owner, 204 without JSON)
 DELETE http://localhost:8080/api/v1/tenants/{{createClinic.response.body.$.id}}
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+
+### Doctor Management - use a clinic open Monday 09:00–12:00
+@doctors = http://localhost:8080/api/v1/tenants/{{tenantId}}/doctors
+
+### Specialty catalog
+GET http://localhost:8080/api/v1/specialties
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+
+### Search doctors
+GET {{doctors}}?page=1&limit=10&search=DOC&specialty_id=1&is_active=true
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+
+### Create a doctor with specialties, schedule and break
+# @name createDoctor
+POST {{doctors}}
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+Content-Type: application/json
+
+< ./cmd/api/testdata/doctor.json
+
+### Read doctor
+@doctor = {{doctors}}/{{createDoctor.response.body.$.id}}
+GET {{doctor}}
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+
+### Change fee and specialties
+PATCH {{doctor}}
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+Content-Type: application/json
+
+{"consultation_fee":600,"specialty_ids":[1,2],"primary_specialty_id":2}
+
+### Read weekly schedule
+GET {{doctor}}/schedules
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+
+### Replace entire week
+PUT {{doctor}}/schedules
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+Content-Type: application/json
+
+{
+  "schedules": [{
+    "day_of_week":1, "start_time":"09:00", "end_time":"12:00",
+    "slot_duration":20, "is_active":true,
+    "breaks":[{"start_time":"10:00","end_time":"10:20","reason":"พัก"}]
+  }]
+}
+
+### Create holiday
+# @name createHoliday
+POST {{doctor}}/holidays
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+Content-Type: application/json
+
+{"start_at":"2027-01-04T09:00:00+07:00","end_at":"2027-01-04T12:00:00+07:00","holiday_type":"training"}
+
+### List holidays
+GET {{doctor}}/holidays?from=2027-01-01T00:00:00Z&to=2027-02-01T00:00:00Z
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+
+### Edit holiday
+PATCH {{doctor}}/holidays/{{createHoliday.response.body.$.id}}
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+Content-Type: application/json
+
+{"reason":"อบรม"}
+
+### Remove holiday
+DELETE {{doctor}}/holidays/{{createHoliday.response.body.$.id}}
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+
+### Archive doctor
+DELETE {{doctor}}
 Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}

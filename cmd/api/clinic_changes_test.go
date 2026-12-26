@@ -37,8 +37,9 @@ func TestClinicChangesPostgres(t *testing.T) {
 		}
 	}
 	role := models.RoleSuperAdmin
-	creator := models.User{Auth0Sub: "test|creator", RoleID: &role}
-	manager := models.User{Auth0Sub: "test|manager"}
+	creatorRole := models.RoleClinicAdmin
+	creator := models.User{Auth0Sub: "test|creator", RoleID: &creatorRole}
+	manager := models.User{Auth0Sub: "test|manager", RoleID: &creatorRole}
 	other := models.User{Auth0Sub: "test|other", RoleID: &role}
 	seed(&creator)
 	seed(&manager)
@@ -80,11 +81,13 @@ func TestClinicChangesPostgres(t *testing.T) {
 		return result
 	}
 	sub = other.Auth0Sub
-	request("PATCH", `{"note":"no"}`, 403)
-	request("DELETE", "", 403)
+	request("GET", "", 200)
+	request("PATCH", `{"is_active":true}`, 200)
 	sub = manager.Auth0Sub
 	request("DELETE", "", 403)
 	request("PATCH", `{"is_active":false}`, 403)
+	request("GET", "", 403)
+	sub = creator.Auth0Sub
 	request("PATCH", `{"license_number":"123","note":"unauthorized"}`, 400)
 	request("PATCH", `{"tenant_name":"Taken"}`, 409)
 	updated := request("PATCH", `{

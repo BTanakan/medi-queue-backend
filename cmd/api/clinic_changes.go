@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 
-	"medi-queue-backend/internal/middleware"
 	"medi-queue-backend/internal/models"
 	"medi-queue-backend/internal/tenant"
 
@@ -75,20 +74,19 @@ func parseClinicPatch(raw json.RawMessage) (clinicPatch, error) {
 	return patch, nil
 }
 
-// Recheck and lock the membership and platform role for the duration of a write.
-func lockClinic(tx *gorm.DB, m tenant.Membership, platformOnly bool) error {
-	q := tx.Model(&models.Tenant{}).Select("tenants.id").
-		Joins("JOIN tenant_members tm ON tm.tenant_id = tenants.id").
-		Where("tenants.id = ? AND tm.user_id = ? AND tm.role_id = ?", m.TenantID, m.UserID, models.RoleClinicAdmin)
-	if platformOnly {
-		q = q.Joins("JOIN users ON users.id = tm.user_id AND users.role_id = ?", models.RoleSuperAdmin)
-	}
-	return q.Clauses(clause.Locking{Strength: "UPDATE"}).Take(&models.Tenant{}).Error
+// Lock the tenant and actor so ownership and role cannot change during a write.
+func lockClinic(tx *gorm.DB, m tenant.Membership) error {
+	return managedClinics(tx, m).Select("tenants.id").Where("tenants.id = ?", m.TenantID).
+		Clauses(clause.Locking{Strength: "UPDATE"}).Take(&models.Tenant{}).Error
 }
+
+var errDoctorHours = errors.New("Clinic hours conflict with existing doctor schedules")
 
 func writeClinicError(c *gin.Context, err error) {
 	var pgErr interface{ SQLState() string }
 	switch {
+	case errors.Is(err, errDoctorHours):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		c.JSON(http.StatusForbidden, gin.H{"error": "Clinic access denied"})
 	case errors.As(err, &pgErr) && pgErr.SQLState() == "23505":
@@ -100,13 +98,9 @@ func writeClinicError(c *gin.Context, err error) {
 
 func updateClinic(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		member, ok := middleware.CurrentMembership(c)
-		if !ok {
-			c.AbortWithStatus(http.StatusForbidden)
-			return
-		}
+		member := currentManager(c)
 		var raw json.RawMessage
-		if !decodeClinicJSON(c, &raw) {
+		if !decodeStrictJSON(c, &raw) {
 			return
 		}
 		patch, err := parseClinicPatch(raw)
@@ -116,8 +110,8 @@ func updateClinic(db *gorm.DB) gin.HandlerFunc {
 		}
 		var result clinicResponse
 		err = db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
-			_, changeStatus := patch.columns["is_active"]
-			if err := lockClinic(tx, member, changeStatus); err != nil {
+
+			if err := lockClinic(tx, member); err != nil {
 				return err
 			}
 			// Touch the profile even when only its opening hours changed.
@@ -126,14 +120,29 @@ func updateClinic(db *gorm.DB) gin.HandlerFunc {
 				return err
 			}
 			if len(patch.hours) > 0 {
+				var days []int16
 				for i := range patch.hours {
 					patch.hours[i].TenantID = member.TenantID
+					days = append(days, patch.hours[i].DayOfWeek)
 				}
 				if err := tx.Clauses(clause.OnConflict{
 					Columns:   []clause.Column{{Name: "tenant_id"}, {Name: "day_of_week"}},
 					DoUpdates: clause.AssignmentColumns([]string{"open_time", "close_time", "is_open"}),
 				}).Create(&patch.hours).Error; err != nil {
 					return err
+				}
+				var conflicts int64
+				err := tx.Table("doctor_schedules s").
+					Joins("JOIN doctors d ON d.id = s.doctor_id").
+					Joins("JOIN tenant_opening_hours h ON h.tenant_id = d.tenant_id AND h.day_of_week = s.day_of_week").
+					Where("d.tenant_id = ? AND d.deleted_at IS NULL AND s.is_active AND s.day_of_week IN ?", member.TenantID, days).
+					Where("NOT h.is_open OR s.start_time < h.open_time OR s.end_time > h.close_time").
+					Count(&conflicts).Error
+				if err != nil {
+					return err
+				}
+				if conflicts > 0 {
+					return errDoctorHours
 				}
 			}
 			var readErr error
@@ -150,13 +159,9 @@ func updateClinic(db *gorm.DB) gin.HandlerFunc {
 
 func deleteClinic(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		member, ok := middleware.CurrentMembership(c)
-		if !ok {
-			c.AbortWithStatus(http.StatusForbidden)
-			return
-		}
+		member := currentManager(c)
 		err := db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
-			if err := lockClinic(tx, member, true); err != nil {
+			if err := lockClinic(tx, member); err != nil {
 				return err
 			}
 			return tx.Model(&models.Tenant{}).Where("id = ?", member.TenantID).
