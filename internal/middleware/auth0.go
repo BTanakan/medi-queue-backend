@@ -38,6 +38,7 @@ func NewAuth0Middleware(domain, audience string) (gin.HandlerFunc, error) {
 		validator.WithAlgorithm(validator.RS256),
 		validator.WithIssuer(issuerURL.String()),
 		validator.WithAudience(audience),
+		validator.WithAllowedClockSkew(5*time.Second),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create JWT validator: %w", err)
@@ -47,12 +48,6 @@ func NewAuth0Middleware(domain, audience string) (gin.HandlerFunc, error) {
 		authHeader := c.GetHeader("Authorization")
 		parts := strings.SplitN(authHeader, " ", 2)
 
-		tokenString := strings.TrimSpace(parts[1])
-
-		log.Printf(
-			"[Auth0 JWT] Token segments: %d",
-			len(strings.Split(tokenString, ".")),
-		)
 		if len(parts) != 2 ||
 			!strings.EqualFold(parts[0], "Bearer") ||
 			strings.TrimSpace(parts[1]) == "" {
@@ -61,19 +56,6 @@ func NewAuth0Middleware(domain, audience string) (gin.HandlerFunc, error) {
 			})
 			return
 		}
-
-		if len(parts) != 2 ||
-			!strings.EqualFold(parts[0], "Bearer") {
-			c.AbortWithStatusJSON(401, gin.H{
-				"error": "Missing or invalid authorization header",
-			})
-			return
-		}
-
-		log.Printf(
-			"[Auth0 JWT] Token segments: %d",
-			len(strings.Split(tokenString, ".")),
-		)
 
 		token, err := jwtValidator.ValidateToken(
 			c.Request.Context(),
@@ -90,13 +72,14 @@ func NewAuth0Middleware(domain, audience string) (gin.HandlerFunc, error) {
 		}
 
 		claims, ok := token.(*validator.ValidatedClaims)
-		if !ok {
+		if !ok || strings.TrimSpace(claims.RegisteredClaims.Subject) == "" {
 			c.AbortWithStatusJSON(401, gin.H{
 				"error": "Invalid token claims",
 			})
 			return
 		}
 
+		c.Set("auth0_userinfo", issuerURL.JoinPath("userinfo").String())
 		c.Set("auth0_claims", claims)
 		c.Set("auth0_sub", claims.RegisteredClaims.Subject)
 

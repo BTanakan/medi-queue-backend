@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
+	"gorm.io/gorm"
 )
 
 func main() {
@@ -35,8 +36,9 @@ func run() error {
 		return err
 	}
 
+	var db *gorm.DB
 	if url := os.Getenv("DATABASE_URL"); url != "" {
-		db, err := database.Open(url)
+		db, err = database.Open(url)
 		if err != nil {
 			return err
 		}
@@ -63,14 +65,6 @@ func run() error {
 	api := r.Group("/api/v1")
 	api.Use(authMiddleware)
 
-	api.GET("/me", func(c *gin.Context) {
-		sub, _ := c.Get("auth0_sub")
-
-		c.JSON(http.StatusOK, gin.H{
-			"authenticated": true,
-			"sub":           sub,
-		})
-	})
-
+	api.GET("/me", meHandler(db))
 	return r.Run(":8080")
 }

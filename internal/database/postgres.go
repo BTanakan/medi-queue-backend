@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"errors"
+	"log"
 	"time"
 
 	"gorm.io/driver/postgres"
@@ -19,7 +20,12 @@ func Open(url string) (*gorm.DB, error) {
 	if err != nil {
 		return nil, errors.New("invalid PostgreSQL DATABASE_URL")
 	}
-	db.Logger = logger.Default
+	db.Logger = logger.New(log.Default(), logger.Config{
+		LogLevel:                  logger.Warn,
+		SlowThreshold:             time.Second,
+		IgnoreRecordNotFoundError: true,
+		ParameterizedQueries:      true,
+	})
 	pool, err := db.DB()
 	if err != nil {
 		return nil, err

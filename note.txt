@@ -31,3 +31,20 @@ GET /api/v1/me
   "email": "user@example.com",
   "authenticated": true
 }
+
+การทำงานของระบบ
+เมื่อ Frontend เรียก GET /api/v1/me หลัง Login
+
+Login ผ่าน Auth0
+       ↓
+ตรวจสอบ JWT Access Token
+       ↓
+ค้นหา User ด้วย auth0_sub
+       ↓
+   พบข้อมูลหรือไม่?
+   ├── พบ → คืนข้อมูล User เดิม
+   └── ไม่พบ → ดึงข้อมูลจาก Auth0 /userinfo
+                    ↓
+               INSERT ลง users
+                    ↓
+               คืนข้อมูล User

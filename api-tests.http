@@ -1,5 +1,9 @@
-# get http://localhost:8080/
+### Health
+GET http://localhost:8080/healthz
 
-# get http://localhost:8080/healthz
+### Current user
+GET http://localhost:8080/api/v1/me
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
 
-get http://localhost:8080/api/v1/me 
+### Missing token (401)
+GET http://localhost:8080/api/v1/me

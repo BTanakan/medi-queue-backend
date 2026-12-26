@@ -25,6 +25,21 @@ Git ติดตามไฟล์ `.env` อยู่ ห้ามใส่ร�
 
 เมื่อกำหนด URL แล้ว API จะตรวจการเชื่อมต่อก่อนเปิดพอร์ต หากสำเร็จจะแสดง `PostgreSQL connected` หากเชื่อมต่อไม่ได้ API จะหยุดทำงาน หากไม่ได้กำหนด URL ยังใช้ API เดิมได้โดยไม่มีฐานข้อมูล
 
+### Database migrations
+
+รันจากโฟลเดอร์หลักโดยใช้ `DATABASE_URL` ของ Supabase Session pooler หรือ Direct connection
+
+```bash
+go run ./cmd/migrate up
+go run ./cmd/migrate version
+```
+
+คำสั่ง `up` ใช้ไฟล์ใน `migrations/` และเก็บเวอร์ชันใน `medi_migrations.schema_migrations` แยกจากการเปิด API
+
+**ระวัง** คำสั่ง `go run ./cmd/migrate down` ย้อนกลับหนึ่งเวอร์ชัน หากอยู่ที่เวอร์ชัน 1 จะลบตาราง `public.users` พร้อมข้อมูลทั้งหมด
+
+ตาราง `public.users` ใช้ `auth0_sub` เป็นค่าที่ไม่ซ้ำกัน เปิด RLS และจำกัดการเข้าถึงจาก `anon` และ `authenticated` ให้ backend ใช้สิทธิ์ฐานข้อมูลที่เข้าถึงตารางได้ ส่วน `role_id` เป็น UUID ที่เว้นว่างได้และยังไม่มี foreign key
+
 ### รัน API
 
 ```bash
@@ -35,6 +50,16 @@ go run ./cmd/api
 เซิร์ฟเวอร์จะทำงานที่ `http://localhost:8080`
 
 ## API
+
+### ผู้ใช้ที่ล็อกอินผ่าน Auth0
+
+ให้ frontend ขอ access token สำหรับ `AUTH0_AUDIENCE` พร้อม scope `openid profile email` แล้วเรียก `GET /api/v1/me` หลังล็อกอิน โดยส่ง `Authorization: Bearer <access_token>`
+
+ครั้งแรกที่พบ `sub` ใหม่ ระบบอ่าน `/userinfo` จาก Auth0 ตรวจว่า `sub` ตรงกัน แล้วสร้างผู้ใช้จาก `email`, `given_name` และ `family_name` ค่าที่ไม่มีและ `role_id` จะเป็น `null` ครั้งถัดไประบบอ่านข้อมูลจาก PostgreSQL โดยไม่เขียนทับโปรไฟล์เดิม ผลลัพธ์มี `authenticated`, `sub` และ `user`
+
+หากไม่มี token หรือ token ไม่ถูกต้อง ระบบตอบ 401 หาก Auth0 ปฏิเสธการอ่านโปรไฟล์จะตอบ 403 หากตรวจโปรไฟล์ไม่ได้จะตอบ 502 และหากฐานข้อมูลไม่พร้อมจะตอบ 503
+
+ทดสอบด้วย `api-tests.http` โดยตั้ง `AUTH0_ACCESS_TOKEN` ใน environment ของ HTTP client อย่าบันทึก token ลง Git
 
 ### Health check
 
