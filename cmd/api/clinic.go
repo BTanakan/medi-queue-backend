@@ -103,11 +103,11 @@ func (in *clinicInput) validateContactAndHours() error {
 	return nil
 }
 
-func decodeClinicJSON(c *gin.Context, dest any) bool {
+func decodeStrictJSON(c *gin.Context, dest any) bool {
 	decoder := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, 128<<10))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(dest) != nil || decoder.Decode(new(any)) != io.EOF {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid clinic JSON or unknown field"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid JSON or unknown field"})
 		return false
 	}
 	return true
@@ -117,7 +117,7 @@ func createClinic(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		manager := currentManager(c)
 		var in clinicInput
-		if !decodeClinicJSON(c, &in) {
+		if !decodeStrictJSON(c, &in) {
 			return
 		}
 		if err := in.validate(); err != nil {

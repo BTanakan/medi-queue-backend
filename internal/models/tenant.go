@@ -70,9 +70,13 @@ type Role struct {
 }
 
 type TenantMember struct {
-	ID        int32     `json:"id" gorm:"primaryKey;autoIncrement"`
-	TenantID  int32     `json:"tenant_id" gorm:"not null;uniqueIndex:tenant_member"`
-	UserID    string    `json:"user_id" gorm:"type:uuid;not null;uniqueIndex:tenant_member"`
-	RoleID    int32     `json:"role_id" gorm:"not null"`
-	CreatedAt time.Time `json:"created_at" gorm:"->;default:now()"`
+	FirstName   *string   `json:"first_name"`
+	LastName    *string   `json:"last_name"`
+	PhoneNumber *string   `json:"phone_number"`
+	IsActive    bool      `json:"is_active" gorm:"default:true"`
+	ID          int32     `json:"id" gorm:"primaryKey;autoIncrement"`
+	TenantID    int32     `json:"tenant_id" gorm:"not null;uniqueIndex:tenant_member"`
+	UserID      string    `json:"user_id" gorm:"type:uuid;not null;uniqueIndex:tenant_member"`
+	RoleID      int32     `json:"role_id" gorm:"not null"`
+	CreatedAt   time.Time `json:"created_at" gorm:"->;default:now()"`
 }

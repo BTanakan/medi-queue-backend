@@ -120,6 +120,10 @@ func TestClinicMigration(t *testing.T) {
 		    UPDATE users SET role_id = NULL;
 		END $$;
 	`)
+	apply("000007_add_tenant_created_by.up")
+	apply("000008_user_management.up")
+	apply("000008_user_management.down")
+	apply("000007_add_tenant_created_by.down")
 	apply("000006_allow_user_roles.down")
 	exec(`
 		DO $$

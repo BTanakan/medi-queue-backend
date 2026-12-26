@@ -22,7 +22,7 @@ func ForSubject(db *gorm.DB, sub string) *gorm.DB {
 		Joins("JOIN users ON users.id = tenant_members.user_id").
 		Joins("JOIN tenants ON tenants.id = tenant_members.tenant_id AND tenants.deleted_at IS NULL").
 		Joins("JOIN roles ON roles.id = tenant_members.role_id").
-		Where("users.auth0_sub = ?", sub)
+		Where("users.auth0_sub = ? AND tenant_members.is_active", sub)
 }
 
 // Scope filters reads, updates and deletes on tables with a tenant_id column.

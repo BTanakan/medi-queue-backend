@@ -79,7 +79,7 @@ func clinicDB(t *testing.T) *gorm.DB {
 	if err := tx.Exec("CREATE SCHEMA " + schema + "; SET LOCAL search_path = " + schema + ", pg_catalog").Error; err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"000001_create_users", "000002_create_clinic_tables", "000003_clinic_profile", "000004_archive_clinics", "000005_doctor_management", "000006_allow_user_roles", "000007_add_tenant_created_by"} {
+	for _, name := range []string{"000001_create_users", "000002_create_clinic_tables", "000003_clinic_profile", "000004_archive_clinics", "000005_doctor_management", "000006_allow_user_roles", "000007_add_tenant_created_by", "000008_user_management"} {
 		sql, err := os.ReadFile("../../migrations/" + name + ".up.sql")
 		if err != nil {
 			t.Fatal(err)

@@ -100,7 +100,7 @@ func updateClinic(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		member := currentManager(c)
 		var raw json.RawMessage
-		if !decodeClinicJSON(c, &raw) {
+		if !decodeStrictJSON(c, &raw) {
 			return
 		}
 		patch, err := parseClinicPatch(raw)

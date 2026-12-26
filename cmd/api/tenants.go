@@ -26,6 +26,7 @@ func registerTenantRoutes(api *gin.RouterGroup, db *gorm.DB) {
 	})
 
 	clinic := api.Group("/tenants/:tenant_id", middleware.RequireTenant(db))
+	registerUserRoutes(api, db)
 	doctor.Register(api, clinic, db)
 }
 

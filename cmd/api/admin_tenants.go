@@ -38,7 +38,7 @@ func listAdminTenants(db *gorm.DB) gin.HandlerFunc {
  creator.id AS creator_id, creator.first_name AS creator_first, creator.last_name AS creator_last,
  admin.id AS admin_id, admin.first_name AS admin_first, admin.last_name AS admin_last`).
 			Joins("LEFT JOIN users creator ON creator.id = tenants.created_by").
-			Joins("LEFT JOIN tenant_members tm ON tm.tenant_id = tenants.id AND tm.role_id = ?", models.RoleClinicAdmin).
+			Joins("LEFT JOIN tenant_members tm ON tm.tenant_id = tenants.id AND tm.is_active AND tm.role_id = ?", models.RoleClinicAdmin).
 			Joins("LEFT JOIN users admin ON admin.id = tm.user_id").
 			Order("tenants.id, tm.id").Scan(&rows).Error
 		if err != nil {

@@ -75,6 +75,9 @@ func swaggerPaths() map[string]gin.H {
 		if paths[path] == nil {
 			paths[path] = gin.H{}
 			var params []gin.H
+			if strings.Contains(path, "{user_id}") {
+				params = append(params, gin.H{"in": "path", "name": "user_id", "required": true, "schema": gin.H{"type": "string", "format": "uuid"}})
+			}
 			for _, id := range []string{"tenant_id", "doctor_id", "holiday_id"} {
 				if strings.Contains(path, "{"+id+"}") {
 					params = append(params, gin.H{"in": "path", "name": id, "required": true, "schema": gin.H{"type": "integer", "minimum": 1}})
@@ -121,6 +124,13 @@ func swaggerPaths() map[string]gin.H {
 
 	add("get", "/healthz", "System", "Check API health", nil)
 	add("get", "/api/v1/me", "Account", "Sync and read the current user", nil)
+	add("get", "/api/v1/me/profile", "Account", "Read own profile after GET /me", nil)
+	add("patch", "/api/v1/me/profile", "Account", "Update own profile", gin.H{"first_name": "Alex", "last_name": "Lee", "phone_number": "0812345678", "date_of_birth": "1990-01-01", "gender": "male", "address": "Bangkok", "profile_image_url": "https://example.org/avatar.jpg"})
+	paging := []gin.H{query("page", gin.H{"type": "integer", "minimum": 1}), query("limit", gin.H{"type": "integer", "minimum": 1, "maximum": 100, "default": 20})}
+	add("get", "/api/v1/users", "Users", "List users by membership including unassigned accounts (Super Admin)", nil, paging...)
+	add("get", clinic+"/users", "Users", "List clinic members including suspended members", nil, paging...)
+	add("post", clinic+"/users", "Users", "Add an existing account to the clinic with role 2, 3 or 4", gin.H{"user_id": "00000000-0000-4000-8000-000000000001", "role_id": 3})
+	add("patch", clinic+"/users/{user_id}", "Users", "Edit clinic member, role or active status", gin.H{"first_name": "Alex", "last_name": "Lee", "phone_number": "0812345678", "role_id": 4, "is_active": true})
 	add("get", tenants, "Clinics", "List all clinics (Super Admin) or own clinics (Clinic Admin)", nil)
 	add("post", tenants, "Clinics", "Create clinic (users.role_id = 1 or 2)", clinicExample)
 	add("get", clinic+"/me", "Clinics", "Read my management role", nil)
