@@ -7,3 +7,49 @@ Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
 
 ### Missing token (401)
 GET http://localhost:8080/api/v1/me
+
+### My clinic memberships
+GET http://localhost:8080/api/v1/tenants
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+
+### Set tenantId to a tenant_id from the membership list
+@tenantId = 1
+GET http://localhost:8080/api/v1/tenants/{{tenantId}}/me
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+
+### Create clinic (Super Admin, writes to the configured database)
+# @name createClinic
+POST http://localhost:8080/api/v1/tenants
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+Content-Type: application/json
+
+< ./cmd/api/testdata/clinic.json
+
+### Read the clinic created above (Clinic Admin)
+GET http://localhost:8080/api/v1/tenants/{{createClinic.response.body.$.id}}
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+
+### Update contact information and Saturday only (Clinic Admin)
+PATCH http://localhost:8080/api/v1/tenants/{{createClinic.response.body.$.id}}
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+Content-Type: application/json
+
+{
+  "phone_number": "021234568",
+  "address": { "postal_code": "10110" },
+  "note": null,
+  "opening_hours": [
+    { "day_of_week": 6, "open_time": "09:00", "close_time": "16:00", "is_open": true }
+  ]
+}
+
+### Temporarily deactivate (Super Admin and Clinic Admin)
+PATCH http://localhost:8080/api/v1/tenants/{{createClinic.response.body.$.id}}
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
+Content-Type: application/json
+
+{ "is_active": false }
+
+### Archive the created clinic (Super Admin and Clinic Admin, 204 without JSON)
+DELETE http://localhost:8080/api/v1/tenants/{{createClinic.response.body.$.id}}
+Authorization: Bearer {{$processEnv AUTH0_ACCESS_TOKEN}}
